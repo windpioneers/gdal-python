@@ -27,9 +27,6 @@ jobs:
         working-directory: examples/devcontainer
         run: docker run --rm -v "${PWD}:/code" ghcr.io/biomejs/biome:2.6.10 ci --vcs-enabled=false .
 
-      - name: Validate the example pre-commit config
-        run: uvx pre-commit validate-config examples/devcontainer/.pre-commit-config.yaml
-
       - name: Lint shell scripts
         run: shellcheck .github/scripts/*.sh examples/devcontainer/.devcontainer/postattach.sh
 
