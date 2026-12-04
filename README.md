@@ -98,7 +98,8 @@ Included in the geo stack is:
 
 Then set the image you want in `devcontainer.json` (`build.args.GDAL_PYTHON_IMAGE`), pinned to a [release](https://github.com/windpioneers/gdal-python/releases).
 
-These are opinionated settings, which you can change for yourself.
+These are opinionated settings, which you can change for yourself. For a customised terminal prompt, see the optional
+[zsh configuration example](examples/zshrc-configuration).
 
 Every release checks the example by building it on each new `-dev` image and running its pre-commit hooks and tools; the results are shown in the release notes.
 
