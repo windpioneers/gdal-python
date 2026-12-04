@@ -1,0 +1,72 @@
+// For format details, see https://aka.ms/devcontainer.json
+{
+  "name": "gdal-python",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "..",
+    "args": {
+      // Pin this to a release, from https://github.com/windpioneers/gdal-python/releases
+      "GDAL_PYTHON_IMAGE": "windpioneers/gdal-python:<release-name>-gdal-3.13.3-python-3.15-dev"
+    }
+  },
+
+  // The image's shell history and git settings expect the repository at /workspace
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "austin.mode": "Wall time",
+        // Biome formats and lints everything except python (json, yaml, markdown, js/ts, css, ...)
+        // Biome and ruff are installed in the image, and linked here so that the editor uses
+        // the same versions as the pre-commit hooks
+        "editor.defaultFormatter": "biomejs.biome",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+          "source.fixAll.biome": "explicit",
+          "source.organizeImports.biome": "explicit"
+        },
+        "biome.lsp.bin": "/usr/local/bin/biome",
+        // Ruff formats and lints python
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.codeActionsOnSave": {
+            "source.fixAll.ruff": "explicit",
+            "source.organizeImports.ruff": "explicit"
+          }
+        },
+        "ruff.path": ["/usr/local/bin/ruff"],
+        "jupyter.widgetScriptSources": ["jsdelivr.com", "unpkg.com"],
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.languageServer": "Pylance",
+        "terminal.integrated.defaultProfile.linux": "zsh"
+      },
+
+      "extensions": [
+        "biomejs.biome",
+        "charliermarsh.ruff",
+        "mkhl.direnv", // Loads .envrc into vscode itself (e.g. for the python extension, test runner and debugger)
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-toolsai.jupyter",
+        "p403n1x87.austin-vscode" // For profiling
+      ]
+    }
+  },
+
+  // Use 'forwardPorts' to make a list of ports inside the container available locally
+  "forwardPorts": [8000],
+
+  // postAttachCommand runs after the container is created and attached (ie git is available).
+  // This is preferable to postCreateCommand, as invoking git (eg for private dependency installs
+  // or adding git config preferences) doesn't override injected git configs.
+  // https://stackoverflow.com/a/73097009/3556110
+  "postAttachCommand": ". .devcontainer/postattach.sh",
+
+  "remoteUser": "vscode",
+
+  // Allow ptrace based debuggers and profilers (like gdb and austin) to work in the container
+  // DO NOT add these run arguments to containers that are in any way exposed to external users or the internet
+  "runArgs": ["--cap-add=SYS_PTRACE", "--security-opt", "seccomp=unconfined"]
+}

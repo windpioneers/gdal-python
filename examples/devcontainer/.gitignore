@@ -1,0 +1,10 @@
+# Secrets and local settings, loaded by direnv (see .envrc)
+.env
+.direnv/
+
+# Shell history from the devcontainer can contain sensitive information
+.devcontainer/.zsh_history
+
+# Python
+__pycache__/
+.venv/
