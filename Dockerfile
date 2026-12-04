@@ -345,7 +345,8 @@ RUN apt-get update -y \
 # Overcomes this issue: https://github.com/python-poetry/poetry/issues/1012
 RUN export PYTHON_VERSION=`python -c 'import sys; print("{0}.{1}".format(*sys.version_info[:2]))'` && \
     mkdir -p /home/vscode/.local/lib/python${PYTHON_VERSION}/site-packages/certifi/ && \
-    ln -s $(python -c "import certifi; print(certifi.where())") /home/vscode/.local/lib/python${PYTHON_VERSION}/site-packages/certifi/cacert.pem
+    ln -s $(python -c "import certifi; print(certifi.where())") /home/vscode/.local/lib/python${PYTHON_VERSION}/site-packages/certifi/cacert.pem && \
+    chown -R ${NON_ROOT_USER}:${NON_ROOT_USER} /home/${NON_ROOT_USER}/.local
 
 # Setting this ensures print statements and log messages promptly appear
 ENV PYTHONUNBUFFERED=TRUE
