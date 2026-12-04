@@ -17,10 +17,13 @@ windpioneers/gdal-python:<release-name>-gdal-<gdal-version>-python-<python-versi
 
 Examples:
 
-- `windpioneers/gdal-python:button-gdal-2.4.1-python-3.9-dev`, or
-- `windpioneers/gdal-python:monster-gdal-2.4.1-python-3.8-slim`
+- `windpioneers/gdal-python:<release-name>-gdal-3.13.3-python-3.15-dev`,
+- `windpioneers/gdal-python:<release-name>-gdal-3.13.3-python-3.14-slim`, or
+- `windpioneers/gdal-python:<release-name>-gdal-3.13.3-python-3.13-slim-debug`
 
-You'll want to check the release notes for this repository to understand what's in the different named releases.
+Current releases are built for python 3.13, 3.14 and 3.15, for both `linux/amd64` and `linux/arm64`.
+
+You'll want to check the [release notes](https://github.com/windpioneers/gdal-python/releases) for this repository to understand what's in the different named releases.
 
 ## For development
 
@@ -29,17 +32,34 @@ Images with the `-dev` tag suffix are based on Microsoft devcontainers, which ar
 These images include additional development features, including:
 
 - A fully set up `zsh` terminal with `oh-my-zsh`, that maps git and SSH to your local machine (seamless git commands and shortcuts from inside your container)
-- Poetry pre-installed
-- Node.js pre-installed with `prettier`, enabling format-on-save within vscode
+- `uv` pre-installed
+- Node.js (the latest LTS at the time of the release, managed with `nvm`) pre-installed for building frontends
+- [Biome](https://biomejs.dev) and [Ruff](https://docs.astral.sh/ruff/) pre-installed at `/usr/local/bin/biome` and `/usr/local/bin/ruff`, enabling format-on-save within vscode. Biome formats and lints JSON, YAML, Markdown, JS/TS, CSS and more; ruff formats and lints python. Both are standalone binaries (no dependency on node or your python environment). See [Using biome and ruff with pre-commit](#using-biome-and-ruff-with-pre-commit).
+- [direnv](https://direnv.net/) pre-installed and hooked into both `zsh` and `bash`, so environment variables in a project's `.envrc` are loaded automatically when you `cd` into it. See [Using direnv](#using-direnv).
+- `gdb`, `valgrind` and debug symbols for GDAL and PROJ (see [Debugging native crashes](#debugging-native-crashes))
+- `actionlint` and `shellcheck`, for linting GitHub Actions workflows and shell scripts
 - Austin profiler, allowing flame-graph visualisation of python process memory and CPU requirements for optimisation
 
 ## For production
 
-Images with the `-slim` tag suffix are based on python's `slim-bookworm` images, providing a minimal installation of OS dependencies for quick and low-memory container orchestration, and low memory usage in serverless environments.
+Images with the `-slim` tag suffix are based on python's `slim-trixie` images, providing a minimal installation of OS dependencies for quick and low-memory container orchestration, and low memory usage in serverless environments.
 
-Of course, these images have none of the developer tools installed but do have `poetry` for installation of your app dependencies.
+Of course, these images have none of the developer tools installed but do have `uv` for installation of your app dependencies.
 
 If you end up needing a development dependency in production (for some reason), that's not a fundamental problem - the `-dev` images shouldn't introduce any insecurities, but will take longer to pass through build process, and cost more to run day-to-day.
+
+## Security and OpenSSL
+
+All images are based on Debian 13 (trixie), which ships OpenSSL 3.5 (an LTS release). OpenSSL 3.5 supports the
+post-quantum ML-KEM key exchange, and uses the hybrid `X25519MLKEM768` group by default for TLS 1.3, so
+connections to servers that support it are protected against "harvest now, decrypt later" attacks.
+OS packages are upgraded at build time, so a fresh release picks up the latest Debian security patches.
+
+You can check the version in a running container with:
+
+```
+python -c "import ssl; print(ssl.OPENSSL_VERSION)"
+```
 
 ## Debugging native crashes
 
@@ -63,140 +83,94 @@ Included in the geo stack is:
 
 ## Using a `.devcontainer`
 
-Follow VSCode's instructions for using `.devcontainer`s (there are endless online tutorials). You'll want to base your devcontainer on one of the `-dev` images.
+[`examples/devcontainer`](examples/devcontainer) is a complete, tested starting point for a repository that develops in one of the `-dev` images. Copy its contents into the root of your repository:
 
-Your `.devcontainer/Dockerfile` should look like this:
+| File | Purpose |
+| --- | --- |
+| [`.devcontainer/devcontainer.json`](examples/devcontainer/.devcontainer/devcontainer.json) | Container and vscode settings: the image to use, format-on-save with biome and ruff, extensions, ptrace for debuggers and profilers |
+| [`.devcontainer/Dockerfile`](examples/devcontainer/.devcontainer/Dockerfile) | Builds on the gdal-python image; add your own system packages and dependencies here |
+| [`.devcontainer/postattach.sh`](examples/devcontainer/.devcontainer/postattach.sh) | Runs each time vscode attaches: git settings, pre-commit installation and hooks |
+| [`.pre-commit-config.yaml`](examples/devcontainer/.pre-commit-config.yaml) | biome and ruff hooks using the binaries in the image (see [below](#using-biome-and-ruff-with-pre-commit)) |
+| [`biome.json`](examples/devcontainer/biome.json) | biome configuration |
+| [`pyproject.toml`](examples/devcontainer/pyproject.toml) | ruff configuration (add your project's metadata and dependencies) |
+| [`.envrc`](examples/devcontainer/.envrc) | Environment variables, loaded by direnv (see [below](#using-direnv)) |
+| [`.gitignore`](examples/devcontainer/.gitignore) | Keeps secrets (`.env`) and shell history out of git |
+
+Then set the image you want in `devcontainer.json` (`build.args.GDAL_PYTHON_IMAGE`), pinned to a [release](https://github.com/windpioneers/gdal-python/releases).
+
+These are opinionated settings, which you can change for yourself.
+
+Every release checks the example by building it on each new `-dev` image and running its pre-commit hooks and tools; the results are shown in the release notes.
+
+## Using direnv
+
+[direnv](https://direnv.net/) is installed in the `-dev` images and hooked into `zsh` and `bash` (via `/etc/zsh/zshrc` and
+`/etc/bash.bashrc`, so it keeps working even if you replace your `~/.zshrc`). To use it, add a `.envrc` to your repository
+(see the [example](examples/devcontainer/.envrc)), then approve it once, from a terminal in the container:
 
 ```
-FROM windpioneers/gdal-python:button-gdal-2.4.1-python-3.9-dev
-
-# Tell zsh where you want to store history
-#     We leave you to decide, but if you put this into a folder that's been mapped
-#     into the container, then history will persist over container rebuilds :)
-#
-#     !!!IMPORTANT!!!
-#     Make sure your .zsh_history file is NOT committed into your repository, as it can contain
-#     sensitive information. So in this case, you should add
-#         .devcontainer/.zsh_history
-#     to your .gitignore file.
-#
-ENV HISTFILE="workspace/.devcontainer/.zsh_history"
-
-# Install poetry, cache poetry dependencies
-#
-#    Poetry usage in docker: https://stackoverflow.com/a/54763270/3556110
-#    Caching package downloads with buildkit: https://pythonspeed.com/articles/docker-cache-pip-downloads/
-#    Using pipx for python development utilities: https://github.com/microsoft/vscode-dev-containers/blob/main/containers/python-3/README.md#installing-or-updating-python-utilities
-#
-#    Why don't we do this for you in the gdal-python image???
-#     - we may need to move the poetry version quicker than the base image
-#     - because we can't conditionally mount a cache (for dev/slim images)
-#     - poetry and dependencies can be agony, so we want per-project control at least for now
-#     - if a repo is not using poetry, it doesn't make sense for us to force the presence of the tool
-USER vscode
-RUN curl -sSL https://raw.githubusercontent.com/python-poetry/poetry/master/get-poetry.py | python
-ENV PATH "/home/vscode/.poetry/bin:$PATH"
-RUN poetry config virtualenvs.create false
-#
-# It is possible to install dependencies with a cache, like this:
-# COPY pyproject.toml poetry.lock ./
-# RUN --mount=type=cache,id=dev-cache,target=/home/vscode/.cache \
-#     poetry install --no-interaction --no-ansi
-#
-# However, it may be more reliable or convenient to do poetry install as a postcreate command (see devcontainer.json)
+direnv allow
 ```
 
-These are highly opinionated settings which you can change for yourself. But we thing your `.devcontainer/devcontainer.json` should look like this:
+direnv refuses to load a `.envrc` until it's been allowed, and asks again whenever it changes, so you can review any edits before
+they run. Approvals are stored in `~/.local/share/direnv`, so they're lost when the container is rebuilt; you can uncomment
+`direnv allow .` in `postattach.sh` if you're happy to trust the `.envrc` in your repository.
 
-```js
-// For format details, see https://aka.ms/devcontainer.json. For config options, see the README at:
-// https://github.com/microsoft/vscode-dev-containers/tree/v0.187.0/containers/python-3
-{
-  "name": "GeoPython",
-  "build": {
-    "dockerfile": "Dockerfile",
-    "context": "..",
-  },
+Notes:
 
-  // Set *default* container specific settings.json values on container create.
-  "settings": {
-    "austin.mode": "Wall time",
-    "editor.defaultFormatter": "esbenp.prettier-vscode",
-    "editor.formatOnSave": true,
-    "jupyter.widgetScriptSources": ["jsdelivr.com", "unpkg.com"],
-    "prettier.prettierPath": "/usr/local/prettier", // Note: Prettier is installed (with its requisite installation of node to run it) already, and linked here
-    "python.formatting.autopep8Path": "/usr/local/py-utils/bin/autopep8",
-    "python.formatting.blackPath": "/usr/local/py-utils/bin/black",
-    "python.formatting.provider": "black",
-    "python.formatting.yapfPath": "/usr/local/py-utils/bin/yapf",
-    "python.languageServer": "Pylance",
-    "python.linting.banditPath": "/usr/local/py-utils/bin/bandit",
-    "python.linting.enabled": true,
-    "python.linting.flake8Path": "/usr/local/py-utils/bin/flake8",
-    "python.linting.mypyPath": "/usr/local/py-utils/bin/mypy",
-    "python.linting.pycodestylePath": "/usr/local/py-utils/bin/pycodestyle",
-    "python.linting.pydocstylePath": "/usr/local/py-utils/bin/pydocstyle",
-    // Line length to match black settings
-    // Disabling specific messages:
-    //  - To find the details do: /usr/local/py-utils/bin/pylint --list-msgs
-    //  - Disable missing-module-docstring (C0114) because we don't document modules routinely, just their members
-    //  - Disable invalid-name (C0103) because pylint thinks that eg 'x', 'df', 'np' are invalid due to their lengths
-    "python.linting.pylintArgs": [
-      "--max-line-length=120",
-      "--disable=missing-module-docstring,invalid-name"
-    ],
-    "python.linting.pylintEnabled": true,
-    "python.linting.pylintPath": "/usr/local/py-utils/bin/pylint",
-    "python.pythonPath": "/usr/local/bin/python",
-    "terminal.integrated.defaultProfile.linux": "zsh"
-  },
+- The shell hook only affects terminals. To make vscode itself (the python extension, test runner, debugger) see the same
+  variables, install the `mkhl.direnv` extension, as in the example `devcontainer.json`.
+- Never commit secrets in `.envrc`: keep them in a git-ignored `.env` and load it with `dotenv_if_exists`, as in the example.
 
-  // Add the IDs of extensions you want installed when the container is created.
-  "extensions": [
-    "erikphansen.vscode-toggle-column-selection",
-    "esbenp.prettier-vscode",
-    "irongeek.vscode-env",
-    "mikestead.dotenv",
-    "ms-python.python",
-    "ms-python.vscode-pylance",
-    "ms-toolsai.jupyter",
-    "ms-toolsai.jupyter-renderers",
-    "ms-toolsai.jupyter-keymap",
-    "ms-vsliveshare.vsliveshare",
-    "p403n1x87.austin-vscode", // For profiling
-    "ritwickdey.liveserver"  // For serving previews of html documents, e.g. those generated by sphinx
-  ],
+## Using biome and ruff with pre-commit
 
-  // Use 'forwardPorts' to make a list of ports inside the container available locally.
-  "forwardPorts": [80, 443, 7045, 7046, 7047, 7048, 7049, 8080],
+Biome and ruff are installed in the `-dev` images as standalone binaries. Rather than having pre-commit download its own copies
+(the [official biome hooks](https://github.com/biomejs/pre-commit) use `language: node`, so they also pull in a separate Node.js),
+the example [`.pre-commit-config.yaml`](examples/devcontainer/.pre-commit-config.yaml) uses `local` hooks with `language: system`,
+which call the binaries already in the container. That's faster, and guarantees that pre-commit, your editor and everyone else
+on the same image release use exactly the same versions, so formatting never flip-flops.
 
-  // Use 'postCreateCommand' to run commands after the container is created.
-  "postCreateCommand": "echo \"Install your requirements here\"",
+Notes:
 
-  // Comment out connect as root instead - but some of the devtools might stop working! More info: https://aka.ms/vscode-remote/containers/non-root.
-  "remoteUser": "vscode",
-
-  // Allow ptrace based debuggers (like austin) to work in the container
-  // DO NOT add these run arguments to containers that are in any way exposed to external users or the internet
-  "runArgs": ["--cap-add=SYS_PTRACE", "--security-opt", "seccomp=unconfined"]
-
-}
-```
+- `--write`/`--fix` apply safe fixes and formatting; pre-commit then fails the commit if files changed, so you can review and re-stage.
+  To check without modifying files (e.g. in CI), use `biome ci`, `ruff check` and `ruff format --check` instead.
+- `--files-ignore-unknown=true` stops biome complaining about file types it doesn't handle (e.g. `.py`), and
+  `--no-errors-on-unmatched` stops it failing when a commit contains no files it handles.
+- Biome doesn't handle python, and ruff only handles python, so the two never fight over a file.
+- Configure ruff in your `pyproject.toml` (or `ruff.toml`) as usual; `--force-exclude` makes it respect your configured excludes
+  even though pre-commit passes file names explicitly.
+- `language: system` needs the binaries on the `PATH`, so the hooks run inside the devcontainer. If you also run pre-commit in CI
+  outside the container, either run it in the `-dev` image or install matching versions first, e.g.
+  `curl -fsSL -o /usr/local/bin/biome https://github.com/biomejs/biome/releases/download/@biomejs/biome@2.6.10/biome-linux-x64 && chmod +x /usr/local/bin/biome`
+  and `uv tool install ruff==0.17.6`.
+- Migrating from prettier, black, isort or flake8: delete those hooks (e.g. `mirrors-prettier`), run `biome migrate prettier` to carry
+  your prettier settings across, and set ruff's `line-length` to match your old black setting.
 
 ## Developing this stack
 
-Containers are build and tagged in a matrix, allowing us to add gdal/python versions whilst also evolving the other development tools at the same time.
+Containers are built and tagged in a matrix, allowing us to add gdal/python versions whilst also evolving the other development tools at the same time.
 
-1. Additional versions can be added to the build matrix in the `.github/workflows/release.yml` file.
+1. Python versions are set in the `setup` job, and tool versions in the `env` block, of `.github/workflows/release.yml`.
 
 2. Additional other edits or installs can be made in the dockerfile.
 
-3. Build the image locally just to check it works. You won't push it from your machine, so don't need to tag it (here we tag as `local-gdal-python` so you can build locally and try it out). We support aarch64 and x86_64 architecture, so always make sure images build for both.
+3. Build the image locally just to check it works. You won't push it from your machine, so don't need to tag it (here we tag as `local-gdal-python` so you can build locally and try it out). We support `linux/amd64` and `linux/arm64`, so make sure images build for both.
 
-```
-docker buildx build --platform linux/arm64 --platform linux/aarch64 --platform linux/x86_64 --build-arg BASE_IMAGE=mcr.microsoft.com/vscode/devcontainers/python:3.12 --build-arg INSTALL_DEV_TOOLS=true -t local-gdal-python .
-```
+   ```
+   docker buildx build --platform linux/arm64 --platform linux/amd64 --build-arg BASE_IMAGE=python:3.15-slim-trixie --build-arg DEV_BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3-3.15-trixie --build-arg PYTHON_SHORT_VERSION=3.15 --target dev -t local-gdal-python .
+   ```
 
-4. Once satisfied that your dockerfile builds, push or merge your code to main branch.
+   You can check the example devcontainer against your local image (single platform, loaded into docker with `--load`) with:
+
+   ```
+   .github/scripts/test-example.sh local-gdal-python
+   ```
+
+4. Once satisfied that your dockerfile builds, push or merge your code to main branch. Pull requests that change the example
+   devcontainer are checked automatically (lint, and a build against the latest release).
 
 5. Go to GitHub actions and manually run the build-release workflow, this will assign the release a `coolname`.
+   Each architecture builds natively on its own runner, and layers are cached between runs, so GDAL is only recompiled when
+   its inputs change.
+
+6. When the workflow finishes, review the draft release (including the example devcontainer check results) and publish it.
