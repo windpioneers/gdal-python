@@ -23,10 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13"]
+        python: ["3.13", "3.14", "3.15"]
         gdal: ["3.13.3"]
         proj: ["9.9.0"]
-        uv: ["0.7.7"]
+        uv: ["0.13.12"]
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -63,8 +63,8 @@ jobs:
             PYTHON_SHORT_VERSION=${{ matrix.python }}
             GDAL_VERSION=${{ matrix.gdal }}
             PROJ_VERSION=${{ matrix.proj }}
-            BASE_IMAGE=python:${{ matrix.python }}-slim-bookworm
-            DEV_BASE_IMAGE=mcr.microsoft.com/vscode/devcontainers/python:1-${{ matrix.python }}-bookworm
+            BASE_IMAGE=python:${{ matrix.python }}-slim-trixie
+            DEV_BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3-${{ matrix.python }}-trixie
             UV_IMAGE=ghcr.io/astral-sh/uv:${{ matrix.uv }}
           target: slim
           push: true
@@ -80,8 +80,8 @@ jobs:
             PYTHON_SHORT_VERSION=${{ matrix.python }}
             GDAL_VERSION=${{ matrix.gdal }}
             PROJ_VERSION=${{ matrix.proj }}
-            BASE_IMAGE=python:${{ matrix.python }}-slim-bookworm
-            DEV_BASE_IMAGE=mcr.microsoft.com/vscode/devcontainers/python:1-${{ matrix.python }}-bookworm
+            BASE_IMAGE=python:${{ matrix.python }}-slim-trixie
+            DEV_BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3-${{ matrix.python }}-trixie
             UV_IMAGE=ghcr.io/astral-sh/uv:${{ matrix.uv }}
           target: slim-debug
           push: true
@@ -97,8 +97,8 @@ jobs:
             PYTHON_SHORT_VERSION=${{ matrix.python }}
             GDAL_VERSION=${{ matrix.gdal }}
             PROJ_VERSION=${{ matrix.proj }}
-            BASE_IMAGE=python:${{ matrix.python }}-slim-bookworm
-            DEV_BASE_IMAGE=mcr.microsoft.com/vscode/devcontainers/python:1-${{ matrix.python }}-bookworm
+            BASE_IMAGE=python:${{ matrix.python }}-slim-trixie
+            DEV_BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3-${{ matrix.python }}-trixie
             UV_IMAGE=ghcr.io/astral-sh/uv:${{ matrix.uv }}
           target: dev
           push: true

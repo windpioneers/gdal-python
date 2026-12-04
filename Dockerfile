@@ -4,10 +4,13 @@
 # =========================
 
 # Set the base image with an arg, e.g.
-# ARG BASE_IMAGE=python:3.12-slim-bookworm
-ARG BASE_IMAGE=python:3.13-slim-bookworm
-ARG DEV_BASE_IMAGE=mcr.microsoft.com/vscode/devcontainers/python:1-3.13-bookworm
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.7.7
+# ARG BASE_IMAGE=python:3.15-slim-trixie
+#
+# Debian trixie (13) based images are used because they ship OpenSSL 3.5 (LTS), which
+# supports post-quantum key exchange (ML-KEM hybrids, enabled by default in TLS 1.3).
+ARG BASE_IMAGE=python:3.15-slim-trixie
+ARG DEV_BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3-3.15-trixie
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.12
 
 
 # ================================
@@ -17,7 +20,7 @@ ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.7.7
 FROM ${BASE_IMAGE} AS builder
 LABEL stage=builder
 
-ARG PYTHON_SHORT_VERSION=3.13
+ARG PYTHON_SHORT_VERSION=3.15
 ARG PROJ_VERSION=9.9.0
 ARG GDAL_VERSION=3.13.3
 
@@ -27,7 +30,7 @@ ARG GDAL_VERSION=3.13.3
 # your needs, *provided the C headers are compatible*. Sometimes, the numpy C headers
 # change, so if you get segmentation faults ensure you have a compatible version of
 # numpy installed.
-ARG NUMPY_VERSION=2.2.6
+ARG NUMPY_VERSION=2.5.5
 
 # Drop the stale Yarn APT repo inherited from the upstream MS devcontainer
 # Python base image; its signing key (62D54FD4003F6525) is no longer fetchable,
@@ -189,7 +192,7 @@ COPY --from=gdal-runtime / /
 COPY --from=uv /uv /uvx /bin/
 
 # Enable python to find the osgeo package (from osgeo import gdal, osr)
-ARG PYTHON_SHORT_VERSION=3.13
+ARG PYTHON_SHORT_VERSION=3.15
 ENV PYTHONPATH="/usr/lib/python${PYTHON_SHORT_VERSION}/site-packages"
 
 # Set folder for proj.db 
@@ -238,7 +241,7 @@ COPY --from=gdal-debug-info / /
 COPY --from=uv /uv /uvx /bin/
 
 # Enable python to find the osgeo package (from osgeo import gdal, osr)
-ARG PYTHON_SHORT_VERSION=3.13
+ARG PYTHON_SHORT_VERSION=3.15
 ENV PYTHONPATH="/usr/lib/python${PYTHON_SHORT_VERSION}/site-packages"
 
 # Set folder for proj.db 
