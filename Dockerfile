@@ -275,6 +275,16 @@ ARG NON_ROOT_USER=vscode
 ARG NODE_VERSION="lts/*"
 RUN su $NON_ROOT_USER -c "umask 0002 && . /usr/local/share/nvm/nvm.sh && nvm install ${NODE_VERSION} 2>&1"
 
+# Install direnv, to automatically load/unload environment variables from a project's .envrc
+#   The hooks are added to the system-wide rc files (rather than ~/.zshrc and ~/.bashrc) so they
+#   still apply if a downstream devcontainer replaces the user's own rc files.
+RUN apt-get update -y \
+    && apt-get install -y --no-install-recommends direnv \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* \
+    && echo 'command -v direnv >/dev/null 2>&1 && eval "$(direnv hook zsh)"' >> /etc/zsh/zshrc \
+    && echo 'command -v direnv >/dev/null 2>&1 && eval "$(direnv hook bash)"' >> /etc/bash.bashrc
+
 # Install formatters/linters (single static binaries, independent of node):
 #   - biome for json, yaml, markdown, js/ts, css etc
 #   - ruff for python
