@@ -166,8 +166,8 @@ Containers are built and tagged in a matrix, allowing us to add gdal/python vers
    .github/scripts/test-example.sh local-gdal-python
    ```
 
-4. Once satisfied that your dockerfile builds, push or merge your code to main branch. Pull requests that change the example
-   devcontainer are checked automatically (lint, and a build against the latest release).
+4. Once satisfied that your dockerfile builds, push or merge your code to main branch. Pull requests lint the example
+   devcontainer, scripts and workflows; the example itself is built and tested by the release workflow (step 6).
 
 5. Go to GitHub actions and manually run the build-release workflow, this will assign the release a `coolname`.
    Each architecture builds natively on its own runner, and layers are cached between runs, so GDAL is only recompiled when
