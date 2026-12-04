@@ -1,0 +1,7 @@
+# Add your project's metadata and dependencies here. This example only configures ruff.
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade and bugbear
+select = ["E", "F", "I", "UP", "B"]

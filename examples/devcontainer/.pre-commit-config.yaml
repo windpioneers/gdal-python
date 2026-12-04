@@ -1,0 +1,24 @@
+# These hooks use the biome and ruff binaries installed in the windpioneers/gdal-python dev image,
+# so pre-commit, your editor and everyone else on the same image use exactly the same versions.
+repos:
+  - repo: local
+    hooks:
+      - id: biome-check
+        name: biome check (format, lint and organise imports)
+        entry: biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
+        language: system
+        types: [text]
+
+      - id: ruff-check
+        name: ruff check (lint and fix python)
+        entry: ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true
+
+      - id: ruff-format
+        name: ruff format (format python)
+        entry: ruff format --force-exclude
+        language: system
+        types_or: [python, pyi, jupyter]
+        require_serial: true

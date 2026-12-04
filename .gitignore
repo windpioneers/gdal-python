@@ -6,3 +6,6 @@
 env/
 venv/
 ENV/
+
+# The example devcontainer's .envrc is part of the example (it holds no secrets)
+!examples/devcontainer/.envrc

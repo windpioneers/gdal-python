@@ -207,3 +207,84 @@ jobs:
             echo
           } > notes.md
           gh release create "${NAME}" --draft --title "${NAME}" --target "${GITHUB_SHA}" --notes-file notes.md --generate-notes
+
+  # Last-stage check of the example devcontainer against each new dev image. This does NOT
+  # block the release (which already exists as a draft by now): the result is written into
+  # the draft release notes, so whoever publishes it can decide whether a failure matters.
+  test-example:
+    needs: [setup, release]
+    name: test example (python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON(needs.setup.outputs.pythons) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build and smoke test the example devcontainer
+        env:
+          GDAL_PYTHON_IMAGE: ${{ env.IMAGE }}:${{ needs.setup.outputs.name }}-gdal-${{ env.GDAL_VERSION }}-python-${{ matrix.python }}-dev
+        run: .github/scripts/test-example.sh "${GDAL_PYTHON_IMAGE}"
+
+      - name: Record result
+        if: ${{ always() }}
+        env:
+          PYTHON: ${{ matrix.python }}
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir -p results
+          echo "${STATUS}" > "results/${PYTHON}"
+
+      - name: Upload result
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: example-result-${{ matrix.python }}
+          path: results/*
+          retention-days: 1
+
+  report:
+    needs: [setup, release, test-example]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Download results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: example-result-*
+          merge-multiple: true
+          path: results
+
+      - name: Add example devcontainer results to the draft release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ needs.setup.outputs.name }}
+          PYTHONS: ${{ needs.setup.outputs.pythons }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo
+            echo "## Example devcontainer check"
+            echo
+            echo "[examples/devcontainer](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/tree/${GITHUB_SHA}/examples/devcontainer) built and smoke tested against each \`-dev\` image ([workflow run](${RUN_URL})):"
+            echo
+            for python in $(echo "${PYTHONS}" | jq -r '.[]'); do
+              status=$(cat "results/${python}" 2>/dev/null || echo "not run")
+              case "${status}" in
+                success) icon="✅" ;;
+                *) icon="❌" ;;
+              esac
+              echo "- ${icon} python ${python}: ${status}"
+            done
+          } > results.md
+          gh release view "${NAME}" --json body --jq .body > notes.md
+          cat results.md >> notes.md
+          gh release edit "${NAME}" --notes-file notes.md
+          cat results.md
