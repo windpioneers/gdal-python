@@ -11,6 +11,8 @@
 ARG BASE_IMAGE=python:3.15-slim-trixie
 ARG DEV_BASE_IMAGE=mcr.microsoft.com/devcontainers/python:3-3.15-trixie
 ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.12
+ARG BIOME_IMAGE=ghcr.io/biomejs/biome:2.6.10
+ARG RUFF_IMAGE=ghcr.io/astral-sh/ruff:0.17.6
 
 
 # ================================
@@ -175,6 +177,13 @@ COPY --from=builder /build_debug/ /
 FROM ${UV_IMAGE} AS uv
 
 
+# ======================================
+# STAGE 2b - Distroless biome/ruff images
+# ======================================
+FROM ${BIOME_IMAGE} AS biome
+FROM ${RUFF_IMAGE} AS ruff
+
+
 # ==========================================
 # STAGE 3 - Final slim image with built GDAL
 # ==========================================
@@ -261,9 +270,18 @@ RUN apt-get update -y \
 # images, as it requires the vscode user to be present.
 ARG NON_ROOT_USER=vscode
 
-# Install Node.js (useful to run some dev tools like prettier)
+# Install Node.js (for building frontends)
+#   Floats to the latest LTS release at build time, so each release picks up the current LTS
 ARG NODE_VERSION="lts/*"
 RUN su $NON_ROOT_USER -c "umask 0002 && . /usr/local/share/nvm/nvm.sh && nvm install ${NODE_VERSION} 2>&1"
+
+# Install formatters/linters (single static binaries, independent of node):
+#   - biome for json, yaml, markdown, js/ts, css etc
+#   - ruff for python
+# Use them from pre-commit with `language: system` hooks (see the README); the vscode
+# extensions (biomejs.biome, charliermarsh.ruff) can be pointed at these binaries.
+COPY --from=biome /usr/local/bin/biome /usr/local/bin/biome
+COPY --from=ruff /ruff /usr/local/bin/ruff
 
 # Install Oh-My-Zsh shell
 #    - af-magic theme because it's most similar to the git colour scheme
@@ -322,12 +340,6 @@ RUN apt-get update -y \
     && rm "${ACTIONLINT_TARBALL}" "${ACTIONLINT_CHECKSUMS}" \
     && actionlint -version \
     && shellcheck --version
-
-# Install the specific version of prettier that we have in pre-commit-config to avoid style flip-flopping
-#  Note that the devcontainer settings require a static path to resolve the prettier module, so we add a symlink here
-ARG PRETTIER_VERSION=2.2.1
-RUN npm install -g prettier@${PRETTIER_VERSION} && \
-    ln -s $(npm root -g)/prettier /usr/local/prettier
 
 # Make sure that if you install requests, it can find the Certificate Authority bundle.
 # Overcomes this issue: https://github.com/python-poetry/poetry/issues/1012
